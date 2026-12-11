@@ -8,7 +8,9 @@ const otherProjectCollection = { id: 'other', title: '其他项目' }
 
 function App() {
   const heroVideo = useRef(null)
+  const projectGrid = useRef(null)
   const projectDialog = useRef(null)
+  const [projectImagesReady, setProjectImagesReady] = useState(false)
   const [activeProject, setActiveProject] = useState(null)
   const showOpenArmScreenshots = activeProject?.id === 'openarm'
   const showOtherProjects = activeProject?.id === otherProjectCollection.id
@@ -17,15 +19,56 @@ function App() {
   useEffect(() => {
     const video = heroVideo.current
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let inView = false
+    let readyToPlay = false
+    let startupTimer
 
-    function applyMotionPreference() {
-      if (preference.matches) video.pause()
-      else video.play().catch(() => {})
+    function syncPlayback() {
+      if (!readyToPlay || !inView || document.hidden || preference.matches || navigator.connection?.saveData) {
+        video.pause()
+        return
+      }
+
+      if (!video.hasAttribute('src')) video.src = media('hero-wireframe.mp4')
+      video.play().catch(() => {})
     }
 
-    applyMotionPreference()
-    preference.addEventListener('change', applyMotionPreference)
-    return () => preference.removeEventListener('change', applyMotionPreference)
+    function afterPageLoad() {
+      // Let the title and poster paint before requesting the decorative video.
+      startupTimer = window.setTimeout(() => {
+        readyToPlay = true
+        syncPlayback()
+      }, 600)
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting
+      syncPlayback()
+    })
+    observer.observe(video)
+    if (document.readyState === 'complete') afterPageLoad()
+    else window.addEventListener('load', afterPageLoad, { once: true })
+    preference.addEventListener('change', syncPlayback)
+    document.addEventListener('visibilitychange', syncPlayback)
+
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(startupTimer)
+      window.removeEventListener('load', afterPageLoad)
+      preference.removeEventListener('change', syncPlayback)
+      document.removeEventListener('visibilitychange', syncPlayback)
+      video.pause()
+    }
+  }, [])
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      setProjectImagesReady(true)
+      observer.disconnect()
+    }, { rootMargin: '240px 0px' })
+    observer.observe(projectGrid.current)
+    return () => observer.disconnect()
   }, [])
 
   useEffect(() => {
@@ -36,8 +79,8 @@ function App() {
     <>
       <main>
         <section className="hero" id="home" aria-labelledby="hero-title">
-          <video ref={heroVideo} className="hero-media" src={media('hero-wireframe.mp4')} poster={media('hero-wireframe.jpg')}
-            muted loop playsInline aria-hidden="true" />
+          <video ref={heroVideo} className="hero-media" poster={media('hero-wireframe.jpg')}
+            preload="none" muted loop playsInline aria-hidden="true" />
           <div className="hero-shade" />
           <div className="hero-shell shell">
             <header className="site-header">
@@ -96,11 +139,12 @@ function App() {
             <div className="section-heading">
               <h2 id="work-title">精选项目</h2><p>整机机械设计与机器人系统实践</p>
             </div>
-            <div className="project-grid">
+            <div className="project-grid" ref={projectGrid}>
               {projects.map((project) => (
                 <article className={`project project--${project.id}`} key={project.id}>
                   <figure className="project-visual">
-                    <img src={media(project.id + '.webp')} alt={project.imageAlt} loading="lazy" />
+                    <img src={projectImagesReady ? media(project.id + '.webp') : undefined} alt={project.imageAlt}
+                      loading="lazy" decoding="async" />
                     <figcaption>{project.caption}</figcaption>
                   </figure>
                   <div className="project-copy">
@@ -115,7 +159,8 @@ function App() {
               ))}
               <article className="project project--collection">
                 <figure className="project-visual">
-                  <img src={media('gearbox.webp')} alt="一级减速器装配图局部" loading="lazy" />
+                  <img src={projectImagesReady ? media('gearbox.webp') : undefined} alt="一级减速器装配图局部"
+                    loading="lazy" decoding="async" />
                   <figcaption>装配图节选</figcaption>
                 </figure>
                 <div className="project-copy">
@@ -186,7 +231,7 @@ function App() {
                 <div className={`case-gallery case-gallery--${activeProject.id}`}>
                   {showOpenArmScreenshots && (
                     <figure>
-                      <img src={media('openarm-scan.png')} alt="相机画面框选出物体条码，终端显示识别结果" />
+                      <img src={media('openarm-scan.webp')} alt="相机画面框选出物体条码，终端显示识别结果" />
                       <figcaption>条码识别</figcaption>
                     </figure>
                   )}
@@ -198,7 +243,8 @@ function App() {
                   )}
                   <figure className="case-demo">
                     {activeProject.video ? (
-                      <video controls playsInline preload="metadata" src={media(activeProject.id + '.mp4')} aria-label={`${activeProject.title}演示`} />
+                      <video controls playsInline preload="none" src={media(activeProject.id + '.mp4')}
+                        poster={media(activeProject.id + '.webp')} aria-label={`${activeProject.title}演示`} />
                     ) : (
                       <img src={media(activeProject.id + '.webp')} alt={activeProject.imageAlt} />
                     )}
@@ -206,7 +252,7 @@ function App() {
                   </figure>
                   {showOpenArmScreenshots && (
                     <figure>
-                      <img src={media('openarm-terminal.png')} alt="RViz 中的双臂机器人模型与终端运行日志" />
+                      <img src={media('openarm-terminal.webp')} alt="RViz 中的双臂机器人模型与终端运行日志" />
                       <figcaption>RViz 与终端日志</figcaption>
                     </figure>
                   )}

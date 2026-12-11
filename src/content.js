@@ -34,7 +34,7 @@ export const projects = [
     video: true,
     details: '衔接系统搭建、视觉数据集采集和训练。在原有模型上开展外观建模与局部结构修改，完成装配适配。',
     detailImage: {
-      file: 'lerobot-comparison.png',
+      file: 'lerobot-comparison.webp',
       alt: '上方为复刻样机，下方为 SolidWorks 中的结构改造模型',
       caption: '复刻样机与结构改造对比',
     },
