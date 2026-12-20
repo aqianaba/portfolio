@@ -3,4 +3,5 @@ dist/
 .pnpm-store/
 node-compile-cache/
 /作品集-离线版.html
+/gh-pages/
 
